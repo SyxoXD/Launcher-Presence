@@ -1,0 +1,8 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+# Discord Social SDK binary: download it yourself, never commit it
+app/libs/
