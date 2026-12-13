@@ -23,6 +23,9 @@ Minecraft + PvP Presence mod  --(localhost, this phone only)-->  PvP Presence ap
 - Data only goes to `127.0.0.1` (your own phone). The server address is only included if you also turn on
   **Share server IP**.
 
+## Launcher name and logo
+The mod guesses which launcher started the game and sends an id (`pojav`, `zalith`, `amethyst`, `fcl` or `unknown`). Discord can only show images you upload yourself: in your application's page in the Developer Portal, add art assets named exactly `pojav`, `zalith`, `amethyst`, `fcl` and `unknown`.
+
 ## Adding the Discord part
 Needs a Discord application with the Social SDK enabled and the SDK's Android package downloaded from the
 Discord Developer Portal. Put its AAR in `app/libs/` (git-ignored) and implement `PresenceBackend`.

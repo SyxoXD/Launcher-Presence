@@ -124,7 +124,9 @@ class RelayService : Service() {
                     PresenceData(
                         state = o.optString("state", "menu"),
                         server = o.optString("server", ""),
-                        sinceMs = o.optLong("since", System.currentTimeMillis())
+                        sinceMs = o.optLong("since", System.currentTimeMillis()),
+                        launcher = o.optString("launcher", "unknown"),
+                        launcherName = o.optString("launcherName", "Minecraft")
                     )
                 )
             }

@@ -106,6 +106,7 @@ class MainActivity : Activity() {
             sb.append("Game status: none yet")
         } else {
             val ago = (System.currentTimeMillis() - Status.lastReceivedMs) / 1000
+            sb.append("Launcher: ").append(d.launcherName).append('\n')
             sb.append("Game status: ").append(d.state)
             if (d.server.isNotEmpty()) sb.append(" @ ").append(d.server)
             sb.append("  (").append(ago).append("s ago)")
