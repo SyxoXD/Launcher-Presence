@@ -51,6 +51,37 @@ static void onTokens(const std::string& access, const std::string& refresh) {
                           });
 }
 
+// Sends the presence. If Discord rejects it because the image key was never uploaded to the application's
+// art assets, it is sent again without an image so the status still shows.
+static void sendPresence(const std::string& details, const std::string& state, uint64_t startMs,
+                         const std::string& key, const std::string& text, const std::string& note) {
+    discordpp::Activity a;
+    a.SetType(discordpp::ActivityTypes::Playing);
+    a.SetDetails(details);
+    a.SetState(state);
+    discordpp::ActivityTimestamps ts;
+    ts.SetStart(startMs);
+    a.SetTimestamps(ts);
+    if (!key.empty()) {
+        discordpp::ActivityAssets as;
+        as.SetLargeImage(key);
+        as.SetLargeText(text);
+        a.SetAssets(as);
+    }
+    g_client->UpdateRichPresence(std::move(a), [=](discordpp::ClientResult r) {
+        if (r.Successful()) {
+            if (!note.empty()) setError(note);
+            return;
+        }
+        if (!key.empty()) {
+            sendPresence(details, state, startMs, "", "",
+                         "no image '" + key + "' in your Discord app (upload an art asset with that name for a logo)");
+            return;
+        }
+        setError("Presence: " + r.Error());
+    });
+}
+
 extern "C" {
 
 JNIEXPORT jboolean JNICALL
@@ -132,23 +163,8 @@ JNIEXPORT void JNICALL
 Java_dev_pvppresence_app_DiscordBridge_nativeSetPresence(JNIEnv* env, jobject, jstring details, jstring state,
                                                          jlong startMs, jstring imageKey, jstring imageText) {
     if (!g_client) return;
-    discordpp::Activity a;
-    a.SetType(discordpp::ActivityTypes::Playing);
-    a.SetDetails(jstr(env, details));
-    a.SetState(jstr(env, state));
-    discordpp::ActivityTimestamps ts;
-    ts.SetStart(static_cast<uint64_t>(startMs));
-    a.SetTimestamps(ts);
-    std::string key = jstr(env, imageKey);
-    if (!key.empty()) {
-        discordpp::ActivityAssets as;
-        as.SetLargeImage(key);
-        as.SetLargeText(jstr(env, imageText));
-        a.SetAssets(as);
-    }
-    g_client->UpdateRichPresence(std::move(a), [](discordpp::ClientResult r) {
-        if (!r.Successful()) setError("Presence: " + r.Error());
-    });
+    sendPresence(jstr(env, details), jstr(env, state), static_cast<uint64_t>(startMs),
+                 jstr(env, imageKey), jstr(env, imageText), "");
 }
 
 JNIEXPORT void JNICALL
