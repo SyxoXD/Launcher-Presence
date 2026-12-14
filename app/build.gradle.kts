@@ -51,6 +51,7 @@ android {
 
 dependencies {
     implementation("androidx.browser:browser:1.8.0")
+    implementation("androidx.core:core:1.13.1")
     if (hasSdk) {
         implementation(fileTree(sdkDir.resolve("libs")) { include("*.jar") })
     }
