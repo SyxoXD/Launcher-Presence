@@ -18,6 +18,7 @@ object DiscordBridge {
     @Volatile var error = ""
     @Volatile var desired: PresenceData? = null
 
+    private const val STALE_MS = 60_000L
     private var started = false
     private var sent: String? = null
     private lateinit var prefs: android.content.SharedPreferences
@@ -112,8 +113,8 @@ object DiscordBridge {
         return if (error.isNotEmpty()) "$s ($error)$extra" else s + extra
     }
 
-    private fun details(p: PresenceData) = "Minecraft on ${p.launcherName}"
-    private fun stateText(p: PresenceData) = when (p.state) {
+    fun details(p: PresenceData) = "Minecraft on ${p.launcherName}"
+    fun stateText(p: PresenceData) = when (p.state) {
         "loading" -> "Starting up"
         "menu" -> "In the main menu"
         "singleplayer" -> "Singleplayer"
@@ -123,6 +124,11 @@ object DiscordBridge {
 
     private fun tick() {
         try {
+            // The game closing (or being killed) cannot always say goodbye, so no heartbeat for a minute = game is gone.
+            val last = Status.lastReceivedMs
+            if (desired != null && last > 0 && System.currentTimeMillis() - last > STALE_MS) {
+                Backends.active.clear()
+            }
             nativeRunCallbacks()
             nativeTakeTokens()?.let { t ->
                 val parts = t.split('\n')
