@@ -3,6 +3,13 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Discord's SDK files are extracted into ./sdk by the build workflow (never committed: Discord does not allow
+// redistributing the SDK). Without them the app still builds and runs in test mode.
+val sdkDir = rootProject.file("sdk")
+val hasSdk = sdkDir.resolve("include/discordpp.h").exists() &&
+    sdkDir.resolve("jniLibs/arm64-v8a/libdiscord_partner_sdk.so").exists()
+val discordAppId = ((project.findProperty("discordAppId") as String?) ?: "").trim().ifEmpty { "0" }
+
 android {
     namespace = "dev.pvppresence.app"
     compileSdk = 35
@@ -11,8 +18,28 @@ android {
         applicationId = "dev.pvppresence.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+
+        buildConfigField("String", "DISCORD_APP_ID", "\"$discordAppId\"")
+        manifestPlaceholders["discordScheme"] = "discord-$discordAppId"
+
+        if (hasSdk) {
+            ndk { abiFilters.add("arm64-v8a") }
+            externalNativeBuild { cmake { arguments += "-DSDK_DIR=${sdkDir.absolutePath}" } }
+        }
+    }
+
+    buildFeatures { buildConfig = true }
+
+    if (hasSdk) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+        sourceSets.getByName("main").jniLibs.srcDir(sdkDir.resolve("jniLibs"))
     }
 
     compileOptions {
@@ -20,4 +47,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    implementation("androidx.browser:browser:1.8.0")
+    if (hasSdk) {
+        implementation(fileTree(sdkDir.resolve("libs")) { include("*.jar") })
+    }
 }

@@ -15,11 +15,7 @@ data class PresenceData(
     val assetKey: String get() = launcher
 }
 
-/**
- * Where presence goes. Today only [LogBackend] exists, so v0.1 proves the game -> app link works but does NOT yet
- * publish to Discord. A Discord backend (Discord Social SDK) plugs in here: implement this interface and set
- * [Backends.active].
- */
+/** Where presence goes. */
 interface PresenceBackend {
     val name: String
     fun set(p: PresenceData)
@@ -34,18 +30,21 @@ object Status {
     @Volatile var error: String? = null
 }
 
-object LogBackend : PresenceBackend {
-    override val name = "Test mode (not sent to Discord yet)"
+/** Remembers what the game said; DiscordBridge sends it to Discord when connected. */
+object DiscordBackend : PresenceBackend {
+    override val name = "Discord"
     override fun set(p: PresenceData) {
         Status.lastData = p
         Status.lastReceivedMs = System.currentTimeMillis()
+        DiscordBridge.desired = p
     }
     override fun clear() {
         Status.lastData = null
         Status.lastReceivedMs = System.currentTimeMillis()
+        DiscordBridge.desired = null
     }
 }
 
 object Backends {
-    @Volatile var active: PresenceBackend = LogBackend
+    @Volatile var active: PresenceBackend = DiscordBackend
 }

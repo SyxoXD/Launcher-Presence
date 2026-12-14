@@ -8,9 +8,9 @@ Minecraft + PvP Presence mod  --(localhost, this phone only)-->  PvP Presence ap
 ```
 
 ## Status
-- v0.1: the game -> app link works and the app shows what it receives (**test mode**).
-- Publishing to Discord is **not implemented yet**. It needs the official Discord Social SDK, which cannot be
-  redistributed, so it is added separately (see below).
+- The game -> app link works (shown on the app's screen).
+- Publishing to Discord uses Discord's official Social SDK with a normal Discord login (OAuth). It is **untested**.
+  Without the SDK files the app still builds and runs in test mode.
 
 ## Use
 1. Install the APK (from Releases or the Actions artifact).
@@ -26,9 +26,16 @@ Minecraft + PvP Presence mod  --(localhost, this phone only)-->  PvP Presence ap
 ## Launcher name and logo
 The mod guesses which launcher started the game and sends an id (`pojav`, `zalith`, `amethyst`, `fcl` or `unknown`). Discord can only show images you upload yourself: in your application's page in the Developer Portal, add art assets named exactly `pojav`, `zalith`, `amethyst`, `fcl` and `unknown`.
 
-## Adding the Discord part
-Needs a Discord application with the Social SDK enabled and the SDK's Android package downloaded from the
-Discord Developer Portal. Put its AAR in `app/libs/` (git-ignored) and implement `PresenceBackend`.
+## Enabling Discord (one-time setup)
+1. Discord Developer Portal -> your application:
+   - OAuth2: turn on **Public Client** and add the redirect `discord-YOUR_APP_ID:/authorize/callback`.
+   - Discord Social SDK: enable it and download the SDK (this project was written against 1.11.25595).
+2. Put `lib/release/discord_partner_sdk.aar` from that download into a **private** GitHub repo you own
+   (Discord does not allow publishing the SDK). Never commit it to this public repo.
+3. In this repo set: variable `SDK_REPO` (owner/private-repo), variable `DISCORD_APP_ID`, and secret
+   `SDK_REPO_TOKEN` (a token with read access to the private repo).
+4. Push. The workflow extracts the SDK, builds the native bridge, and produces the APK.
+5. In the app tap **Log in with Discord**. Presence only appears while the relay is running and Discord is connected.
 
 ## Build
 GitHub Actions builds the APK on every push. Locally: `gradle assembleDebug` (JDK 17, Android SDK 35).

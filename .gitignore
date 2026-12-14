@@ -6,3 +6,7 @@ local.properties
 *.iml
 # Discord Social SDK binary: download it yourself, never commit it
 app/libs/
+
+sdk/
+sdk-src/
+aar/

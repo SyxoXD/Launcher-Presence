@@ -32,6 +32,7 @@ class RelayService : Service() {
             return START_NOT_STICKY
         }
         startForeground(1, buildNotification())
+        DiscordBridge.start(this)
         if (!running) {
             running = true
             thread(name = "relay", isDaemon = true) { serve() }

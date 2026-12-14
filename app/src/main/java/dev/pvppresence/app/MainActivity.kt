@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.widget.Button
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -28,8 +27,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("presence", MODE_PRIVATE)
         val pad = (16 * resources.displayMetrics.density).toInt()
+
+        DiscordBridge.start(this)
+        DiscordBridge.setEngineActivity(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -42,7 +43,7 @@ class MainActivity : Activity() {
             gravity = Gravity.START
         })
         root.addView(TextView(this).apply {
-            text = "Receives your status from the PvP Presence mod on this phone. " +
+            text = "Receives your status from the PvP Presence mod on this phone and shows it on Discord. " +
                 "In the mod's settings (/pvppresence) turn on \"Send status\"."
             setPadding(0, pad / 2, 0, pad)
         })
@@ -51,27 +52,22 @@ class MainActivity : Activity() {
         root.addView(status)
 
         root.addView(Button(this).apply {
-            text = "Start"
+            text = "Start relay"
             setOnClickListener { startRelay() }
         })
         root.addView(Button(this).apply {
-            text = "Stop"
+            text = "Stop relay"
             setOnClickListener {
                 startService(Intent(this@MainActivity, RelayService::class.java).setAction(RelayService.ACTION_STOP))
             }
         })
-
-        root.addView(TextView(this).apply {
-            text = "\nDiscord Application ID (needed once Discord publishing is added):"
-        })
-        val idBox = EditText(this).apply {
-            setText(prefs.getString("appId", ""))
-            hint = "e.g. 123456789012345678"
-        }
-        root.addView(idBox)
         root.addView(Button(this).apply {
-            text = "Save ID"
-            setOnClickListener { prefs.edit().putString("appId", idBox.text.toString().trim()).apply() }
+            text = "Log in with Discord"
+            setOnClickListener { DiscordBridge.login() }
+        })
+        root.addView(Button(this).apply {
+            text = "Log out"
+            setOnClickListener { DiscordBridge.logout() }
         })
 
         setContentView(ScrollView(this).apply { addView(root) })
@@ -88,6 +84,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        DiscordBridge.setEngineActivity(this)
         handler.post(refresh)
     }
 
@@ -98,7 +95,7 @@ class MainActivity : Activity() {
 
     private fun describe(): String {
         val sb = StringBuilder()
-        sb.append("Mode: ").append(Backends.active.name).append('\n')
+        sb.append("Discord: ").append(DiscordBridge.describe()).append('\n')
         sb.append("Relay: ").append(if (Status.serverRunning) "running" else "stopped").append('\n')
         Status.error?.let { sb.append("Error: ").append(it).append('\n') }
         val d = Status.lastData

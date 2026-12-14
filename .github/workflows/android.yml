@@ -13,6 +13,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # Optional: Discord's SDK from a PRIVATE repo you own (see README). Without it the app builds in test mode.
+      - name: Get Discord SDK
+        if: ${{ vars.SDK_REPO != '' }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.SDK_REPO }}
+          token: ${{ secrets.SDK_REPO_TOKEN }}
+          path: sdk-src
+
+      - name: Prepare SDK files
+        if: ${{ vars.SDK_REPO != '' }}
+        run: |
+          mkdir -p aar sdk/include sdk/jniLibs/arm64-v8a sdk/libs
+          unzip -o sdk-src/discord_partner_sdk.aar -d aar
+          cp aar/prefab/modules/discord_partner_sdk/include/* sdk/include/
+          cp aar/jni/arm64-v8a/libdiscord_partner_sdk.so sdk/jniLibs/arm64-v8a/
+          cp aar/libs/*.jar sdk/libs/
+          ls -R sdk | head -30
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -20,7 +40,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
-      - run: gradle assembleDebug --no-daemon
+      - run: gradle assembleDebug --no-daemon -PdiscordAppId="${{ vars.DISCORD_APP_ID }}"
+
       - uses: actions/upload-artifact@v4
         with:
           name: pvppresence-app-apk
