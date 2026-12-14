@@ -63,16 +63,39 @@ object DiscordBridge {
         exec.scheduleWithFixedDelay({ tick() }, 200, 100, TimeUnit.MILLISECONDS)
     }
 
-    /** The SDK needs the visible activity to open the login. Done by reflection so the app also builds without the SDK. */
+    @Volatile var engineNote = "not set yet"
+
+    /**
+     * The SDK needs the visible activity to open the login. Done by reflection so the app also builds without
+     * the SDK. Handles both a static method and a Kotlin "object" instance method, and records what happened.
+     */
     fun setEngineActivity(a: Activity) {
         try {
             val c = Class.forName("com.discord.socialsdk.DiscordSocialSdkInit")
-            c.methods.firstOrNull { it.name == "setEngineActivity" }?.invoke(null, a)
-        } catch (_: Throwable) {
+            val m = c.methods.firstOrNull { it.name == "setEngineActivity" }
+            if (m == null) {
+                engineNote = "setEngineActivity not found (methods: " +
+                    c.methods.map { it.name }.distinct().take(8).joinToString() + ")"
+                return
+            }
+            val target: Any? = if (java.lang.reflect.Modifier.isStatic(m.modifiers)) null else {
+                try { c.getField("INSTANCE").get(null) } catch (_: Throwable) { c.getDeclaredConstructor().newInstance() }
+            }
+            m.invoke(target, a)
+            engineNote = "ok"
+        } catch (t: Throwable) {
+            engineNote = "failed: " + (t.cause ?: t).toString()
         }
     }
 
-    fun login() { if (available) exec.execute { try { nativeAuthorize() } catch (t: Throwable) { error = t.toString() } } }
+    fun login() {
+        if (!available) return
+        if (engineNote != "ok") {      // starting the login without the activity would crash the app
+            error = "Cannot start login: engine activity $engineNote"
+            return
+        }
+        exec.execute { try { nativeAuthorize() } catch (t: Throwable) { error = t.toString() } }
+    }
 
     fun logout() {
         prefs.edit().remove("access").remove("refresh").apply()
@@ -85,7 +108,8 @@ object DiscordBridge {
     fun describe(): String {
         if (!available) return note
         val s = status.ifEmpty { "starting" }
-        return if (error.isNotEmpty()) "$s ($error)" else s
+        val extra = if (engineNote != "ok") " [engine: $engineNote]" else ""
+        return if (error.isNotEmpty()) "$s ($error)$extra" else s + extra
     }
 
     private fun details(p: PresenceData) = "Minecraft on ${p.launcherName}"

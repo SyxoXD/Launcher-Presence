@@ -16,6 +16,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
+    private lateinit var crash: TextView
     private val handler = Handler(Looper.getMainLooper())
 
     private val refresh = object : Runnable {
@@ -29,8 +30,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val pad = (16 * resources.displayMetrics.density).toInt()
 
+        CrashInfo.install(applicationContext)
+        DiscordBridge.setEngineActivity(this)   // before start, so the SDK has it from the beginning
         DiscordBridge.start(this)
-        DiscordBridge.setEngineActivity(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -68,6 +70,23 @@ class MainActivity : Activity() {
         root.addView(Button(this).apply {
             text = "Log out"
             setOnClickListener { DiscordBridge.logout() }
+        })
+
+        root.addView(TextView(this).apply {
+            text = "\nLast problem (send this if something breaks):"
+            setPadding(0, pad / 2, 0, 0)
+        })
+        crash = TextView(this).apply {
+            textSize = 12f
+            text = CrashInfo.lastReport(this@MainActivity).ifEmpty { "none" }
+        }
+        root.addView(crash)
+        root.addView(Button(this).apply {
+            text = "Clear"
+            setOnClickListener {
+                CrashInfo.clear(this@MainActivity)
+                crash.text = "cleared (older exits may still appear after a restart)"
+            }
         })
 
         setContentView(ScrollView(this).apply { addView(root) })
