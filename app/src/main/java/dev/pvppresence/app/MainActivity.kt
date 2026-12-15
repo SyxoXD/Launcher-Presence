@@ -247,7 +247,7 @@ class MainActivity : Activity() {
 
         // preview
         if (gameLive && data != null) {
-            previewTitle.text = "Playing Minecraft"
+            previewTitle.text = "Minecraft"
             previewLine1.text = DiscordBridge.details(data)
             val mins = ((System.currentTimeMillis() - data.sinceMs) / 60000).coerceAtLeast(0)
             previewLine2.text = DiscordBridge.stateText(data) + "  ·  " + (if (mins < 1) "just started" else "$mins min")

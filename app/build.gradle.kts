@@ -8,7 +8,10 @@ plugins {
 val sdkDir = rootProject.file("sdk")
 val hasSdk = sdkDir.resolve("include/discordpp.h").exists() &&
     sdkDir.resolve("jniLibs/arm64-v8a/libdiscord_partner_sdk.so").exists()
-val discordAppId = ((project.findProperty("discordAppId") as String?) ?: "").trim().ifEmpty { "0" }
+// The Application ID comes from the environment (a GitHub secret) so it is never written into the repository.
+val discordAppId = (System.getenv("DISCORD_APP_ID")?.takeIf { it.isNotBlank() } ?: (project.findProperty("discordAppId") as String?) ?: "")
+    .trim().ifEmpty { "0" }
+val keystorePath: String? = System.getenv("KEYSTORE_PATH")
 
 android {
     namespace = "dev.pvppresence.app"
@@ -18,8 +21,8 @@ android {
         applicationId = "dev.pvppresence.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.4.0"
+        versionCode = 11
+        versionName = "1.0.0"
 
         buildConfigField("String", "DISCORD_APP_ID", "\"$discordAppId\"")
         manifestPlaceholders["discordScheme"] = "discord-$discordAppId"
@@ -31,6 +34,24 @@ android {
     }
 
     buildFeatures { buildConfig = true }
+
+    // Release signing with a fixed key, so every update can be installed over the previous version.
+    signingConfigs {
+        if (keystorePath != null && file(keystorePath).exists()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+    }
 
     if (hasSdk) {
         externalNativeBuild {

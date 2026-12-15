@@ -18,7 +18,7 @@ object DiscordBridge {
     @Volatile var error = ""
     @Volatile var desired: PresenceData? = null
 
-    private const val STALE_MS = 60_000L
+    private const val STALE_MS = 20_000L
     private var started = false
     private var sent: String? = null
     private lateinit var prefs: android.content.SharedPreferences
@@ -113,12 +113,15 @@ object DiscordBridge {
         return if (error.isNotEmpty()) "$s ($error)$extra" else s + extra
     }
 
-    fun details(p: PresenceData) = "Minecraft on ${p.launcherName}"
-    fun stateText(p: PresenceData) = when (p.state) {
+    /** First (bold) line on the profile card: the launcher's name. */
+    fun details(p: PresenceData) = p.launcherName.ifBlank { "Minecraft" }
+
+    /** Second line: what the player is doing. */
+    fun stateText(p: PresenceData) = "Minecraft · " + when (p.state) {
         "loading" -> "Starting up"
-        "menu" -> "In the main menu"
+        "menu" -> "Main menu"
         "singleplayer" -> "Singleplayer"
-        "multiplayer" -> if (p.server.isNotEmpty()) "Playing on ${p.server}" else "Multiplayer"
+        "multiplayer" -> if (p.server.isNotEmpty()) p.server else "Multiplayer"
         else -> "Playing"
     }
 

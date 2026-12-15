@@ -59,6 +59,7 @@ static void sendPresence(const std::string& details, const std::string& state, u
     a.SetType(discordpp::ActivityTypes::Playing);
     a.SetDetails(details);
     a.SetState(state);
+    a.SetStatusDisplayType(discordpp::StatusDisplayTypes::Details);   // status line shows the launcher name
     discordpp::ActivityTimestamps ts;
     ts.SetStart(startMs);
     a.SetTimestamps(ts);
