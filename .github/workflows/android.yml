@@ -28,6 +28,7 @@ jobs:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
           : "${SDK_REPO:?Missing Actions variable SDK_REPO (owner/private-sdk-repo)}"
@@ -36,7 +37,7 @@ jobs:
           : "${KEYSTORE_B64:?Missing KEYSTORE_B64 secret}"
           : "${KEYSTORE_PASSWORD:?Missing KEYSTORE_PASSWORD secret}"
           : "${KEY_ALIAS:?Missing KEY_ALIAS secret}"
-          : "${KEY_PASSWORD:?Missing KEY_PASSWORD secret}" 2>/dev/null || true
+          : "${KEY_PASSWORD:?Missing KEY_PASSWORD secret}"
 
           if [[ ! "$SDK_REPO" =~ ^[^/]+/[^/]+$ ]]; then
             echo "::error::SDK_REPO must be in owner/repository format."
