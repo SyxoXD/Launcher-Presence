@@ -1,4 +1,5 @@
-name: android
+name: Launcher Presence Release
+
 on:
   push:
     branches: [main]
@@ -9,71 +10,148 @@ permissions:
   contents: write
 
 jobs:
-  apk:
+  release:
+    name: Build and verify signed Android release
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+    timeout-minutes: 40
 
-      # Discord's SDK comes from a PRIVATE repo you own (it must never be committed here).
-      - name: Get Discord SDK
-        if: ${{ vars.SDK_REPO != '' }}
+    steps:
+      - name: Check out Launcher Presence
+        uses: actions/checkout@v4
+
+      - name: Validate production SDK and signing configuration
+        shell: bash
+        env:
+          SDK_REPO: ${{ vars.SDK_REPO }}
+          SDK_REPO_TOKEN: ${{ secrets.SDK_REPO_TOKEN }}
+          DISCORD_APP_ID: ${{ secrets.DISCORD_APP_ID || vars.DISCORD_APP_ID }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          : "${SDK_REPO:?Missing Actions variable SDK_REPO (owner/private-sdk-repo)}"
+          : "${SDK_REPO_TOKEN:?Missing Actions secret SDK_REPO_TOKEN}"
+          : "${DISCORD_APP_ID:?Missing DISCORD_APP_ID secret or variable}"
+          : "${KEYSTORE_B64:?Missing KEYSTORE_B64 secret}"
+          : "${KEYSTORE_PASSWORD:?Missing KEYSTORE_PASSWORD secret}"
+          : "${KEY_ALIAS:?Missing KEY_ALIAS secret}"
+          : "${KEY_PASSWORD:?Missing KEY_PASSWORD secret}" 2>/dev/null || true
+
+          if [[ ! "$SDK_REPO" =~ ^[^/]+/[^/]+$ ]]; then
+            echo "::error::SDK_REPO must be in owner/repository format."
+            exit 1
+          fi
+          if [[ ! "$DISCORD_APP_ID" =~ ^[0-9]{15,22}$ ]]; then
+            echo "::error::DISCORD_APP_ID must be a numeric Discord application ID."
+            exit 1
+          fi
+
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/launcher-presence-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/launcher-presence-release.jks" \
+            -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/launcher-presence-release.jks" >> "$GITHUB_ENV"
+
+      - name: Check out private Discord Social SDK
         uses: actions/checkout@v4
         with:
           repository: ${{ vars.SDK_REPO }}
           token: ${{ secrets.SDK_REPO_TOKEN }}
           path: sdk-src
 
-      - name: Prepare SDK files
-        if: ${{ vars.SDK_REPO != '' }}
+      - name: Prepare and validate native SDK
+        shell: bash
         run: |
+          set -euo pipefail
+          test -s sdk-src/discord_partner_sdk.aar || {
+            echo "::error::discord_partner_sdk.aar was not found in the private SDK repository."
+            exit 1
+          }
           mkdir -p aar sdk/include sdk/jniLibs/arm64-v8a sdk/libs
-          unzip -o sdk-src/discord_partner_sdk.aar -d aar
+          unzip -q sdk-src/discord_partner_sdk.aar -d aar
+          test -s aar/prefab/modules/discord_partner_sdk/include/discordpp.h
+          test -s aar/jni/arm64-v8a/libdiscord_partner_sdk.so
           cp aar/prefab/modules/discord_partner_sdk/include/* sdk/include/
           cp aar/jni/arm64-v8a/libdiscord_partner_sdk.so sdk/jniLibs/arm64-v8a/
-          cp aar/libs/*.jar sdk/libs/
-
-      - name: Decode signing key
-        env:
-          KS: ${{ secrets.KEYSTORE_B64 }}
-        run: |
-          if [ -n "$KS" ]; then
-            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-            echo "SIGNED=1" >> "$GITHUB_ENV"
+          if compgen -G "aar/libs/*.jar" > /dev/null; then
+            cp aar/libs/*.jar sdk/libs/
           fi
+          test -s sdk/include/discordpp.h
+          test -s sdk/jniLibs/arm64-v8a/libdiscord_partner_sdk.so
 
-      - uses: actions/setup-java@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
 
-      - name: Build
+      - name: Run release checks and build signed release APK
+        shell: bash
         env:
           DISCORD_APP_ID: ${{ secrets.DISCORD_APP_ID || vars.DISCORD_APP_ID }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ "$SIGNED" = "1" ]; then
-            gradle assembleRelease --no-daemon
-          else
-            gradle assembleDebug --no-daemon
-          fi
+          set -euo pipefail
+          : "${KEY_PASSWORD:?Missing KEY_PASSWORD secret}"
+          gradle --no-daemon clean testReleaseUnitTest lintRelease assembleRelease
 
-      - name: Collect APK
+      - name: Verify APK package, version, SDK libraries and signature
+        id: verify
+        shell: bash
         run: |
-          mkdir -p out
-          cp app/build/outputs/apk/*/*.apk out/Launcher-Presence.apk
+          set -euo pipefail
+          APK_DIR="app/build/outputs/apk/release"
+          APK_COUNT="$(find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' | wc -l | tr -d ' ')"
+          if [ "$APK_COUNT" != "1" ]; then
+            echo "::error::Expected exactly one release APK, found $APK_COUNT."
+            find app/build/outputs/apk -maxdepth 3 -type f -print || true
+            exit 1
+          fi
+          APK="$(find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -s "$APK"
 
-      - uses: actions/upload-artifact@v4
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          grep -F "package: name='dev.pvppresence.app' versionCode='11' versionName='1.0.0'" <<< "$BADGING"
+          grep -F "application-label:'Launcher Presence'" <<< "$BADGING"
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libdiscord_partner_sdk.so'
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libpresencebridge.so'
+
+          mkdir -p out
+          cp "$APK" out/Launcher-Presence-v1.0.0.apk
+          echo "apk_path=out/Launcher-Presence-v1.0.0.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified release APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: launcher-presence-app-apk
-          path: out/Launcher-Presence.apk
-      - name: Attach APK to the release (tags only)
-        if: startsWith(github.ref, 'refs/tags/')
+          name: launcher-presence-v1.0.0-signed-release
+          path: out/Launcher-Presence-v1.0.0.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish stable GitHub release v1.0.0
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, '[release v1.0.0]')
         uses: softprops/action-gh-release@v2
         with:
-          files: out/Launcher-Presence.apk
+          tag_name: v1.0.0
+          target_commitish: ${{ github.sha }}
+          name: Launcher Presence 1.0.0
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: out/Launcher-Presence-v1.0.0.apk
