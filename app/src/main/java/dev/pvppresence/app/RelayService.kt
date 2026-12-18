@@ -60,7 +60,7 @@ class RelayService : Service() {
             )
         }
         return Notification.Builder(this, CHANNEL)
-            .setContentTitle("PvP Presence is running")
+            .setContentTitle("Launcher Presence is running")
             .setContentText("Waiting for the game")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setOngoing(true)

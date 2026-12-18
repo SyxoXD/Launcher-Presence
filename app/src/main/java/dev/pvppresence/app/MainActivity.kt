@@ -108,8 +108,9 @@ class MainActivity : Activity() {
         }
 
         // ----- header -----
-        root.addView(label("PvP Presence", 28f, fg, bold = true))
+        root.addView(label("Launcher Presence", 28f, fg, bold = true))
         root.addView(label("Shows your Minecraft game on Discord", 14f, muted).apply { setPadding(0, dp(2), 0, dp(6)) })
+        root.addView(label("Continued by Syxo · fork of the now-private PvP Presence project by atib", 11f, muted).apply { setPadding(0, dp(0), 0, dp(8)) })
 
         // ----- status card -----
         val status = cardView()
@@ -162,7 +163,7 @@ class MainActivity : Activity() {
         problemCard.addView(problemText)
         problemCard.addView(button("Copy report", primary = false) {
             val cm = getSystemService(ClipboardManager::class.java)
-            cm.setPrimaryClip(ClipData.newPlainText("PvP Presence report", problemText.text))
+            cm.setPrimaryClip(ClipData.newPlainText("Launcher Presence report", problemText.text))
             Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
         })
         problemCard.addView(button("Clear", primary = false) {
@@ -232,7 +233,7 @@ class MainActivity : Activity() {
         note.text = when {
             !available -> DiscordBridge.note
             err.isNotEmpty() -> err
-            ready && relay && !gameLive -> "Open Minecraft with the PvP Presence mod and turn on \"Send status\" (/pvppresence)."
+            ready && relay && !gameLive -> "Open Minecraft with the Launcher Presence mod and turn on \"Send status\" (/pvppresence)."
             else -> ""
         }
         note.visibility = if (note.text.isEmpty()) View.GONE else View.VISIBLE

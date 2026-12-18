@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "pvppresence-app"
+rootProject.name = "launcher-presence-app"
 include(":app")

@@ -12,7 +12,7 @@
     </queries>
 
     <application
-        android:label="PvP Presence"
+        android:label="Launcher Presence"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
